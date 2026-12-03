@@ -1,0 +1,554 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Behörden-Übersetzer</title>
+<meta name="description" content="Briefe vom Amt, von der Krankenkasse oder vom Vermieter in einfacher Sprache verstehen – mit Fristen, Beträgen und Antwortbrief.">
+<meta name="theme-color" content="#0a0e13">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+</head><body>
+
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, calm and reassuring – Kompass Dark terminal/fintech look
+   IDEA a control desk for one letter: the deadline is the big gauge, everything else are bento tiles
+   PICTURE the deadline tile: huge countdown in days plus a time bar from letter date to deadline
+   COLOUR near-black ground, white ink; red = Frist, gold = Betrag, green = To-do, blue = Info
+   TYPE JetBrains Mono for headings and numbers + Inter for text
+   LAYOUT laptop: input column left (380px), bento right; phone: input, then deadline, then tiles */
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f5f8,#0a0e13);--sf:light-dark(#ffffff,#121821);--sf2:light-dark(#eef1f5,#18202b);
+--ln:light-dark(#d9dfe7,#223041);--ink:light-dark(#0d141c,#e8eef4);--mu:light-dark(#5a6878,#8e9cab);
+--red:light-dark(#d6283f,#ff5d6e);--gold:light-dark(#a86f00,#f5c451);--green:light-dark(#11865a,#3ddc97);--blue:light-dark(#1f6fd6,#5aa9ff);
+--redbg:color-mix(in srgb,var(--red) 13%,var(--sf));--goldbg:color-mix(in srgb,var(--gold) 14%,var(--sf));
+--greenbg:color-mix(in srgb,var(--green) 12%,var(--sf));--bluebg:color-mix(in srgb,var(--blue) 12%,var(--sf))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.mono,h1,h2,h3{font-family:"JetBrains Mono",ui-monospace,monospace;letter-spacing:-.02em}
+.wrap{max-width:1240px;margin:0 auto;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--ln)}
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:6}
+.bar{display:flex;align-items:center;gap:12px;padding-block:10px;flex-wrap:wrap}
+.logo{font:800 17px "JetBrains Mono",monospace;display:flex;align-items:center;gap:8px;margin-right:auto}
+.logo svg{width:26px;height:26px}
+nav{display:flex;gap:4px;background:var(--sf2);padding:4px;border-radius:12px}
+nav button,.seg button{border:0;background:none;color:var(--mu);font:600 14px Inter,sans-serif;padding:8px 12px;border-radius:9px;cursor:pointer;min-height:36px}
+nav button[aria-current=true],.seg button[aria-pressed=true]{background:var(--sf);color:var(--ink);box-shadow:0 1px 0 var(--ln)}
+.seg{display:flex;gap:2px;background:var(--sf2);padding:3px;border-radius:10px}
+.seg button{padding:6px 9px;font-size:13px;min-height:32px}
+main{padding-block:24px 56px}
+.grid{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:20px;align-items:start}
+.panel,.tile{background:var(--sf);border:1px solid var(--ln);border-radius:18px;padding:18px}
+.panel{position:sticky;top:76px}
+h1{font-size:clamp(26px,3.2vw,36px);line-height:1.08;margin:0 0 6px}
+h2{font-size:15px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.lead{color:var(--mu);margin:0 0 16px;font-size:15px}
+label.l{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
+.langs{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--ln);background:var(--sf2);color:var(--ink);border-radius:999px;padding:7px 12px;font:500 14px Inter,sans-serif;cursor:pointer;min-height:38px}
+.chip[aria-pressed=true]{border-color:var(--blue);background:var(--bluebg);color:var(--ink);font-weight:700}
+.drop{display:flex;align-items:center;gap:12px;border:1.5px dashed var(--ln);border-radius:14px;padding:12px;cursor:pointer;background:var(--sf2)}
+.drop:hover{border-color:var(--blue)}
+.drop svg{width:34px;height:34px;flex:none;color:var(--blue)}
+.drop b{display:block;font-size:15px}.drop small{color:var(--mu);font-size:13px}
+.drop.over{border-color:var(--blue);background:var(--bluebg)}
+.pick{display:flex;gap:8px;margin-top:8px}.pick .btn{flex:1;text-align:center}
+.files{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
+.files li{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;background:var(--sf2);border:1px solid var(--ln);border-radius:10px;padding:6px 6px 6px 8px}
+.files img,.files .ic{width:44px;height:44px;border-radius:6px;object-fit:cover;display:grid;place-items:center;background:var(--sf);font:800 11px "JetBrains Mono",monospace;color:var(--blue)}
+.files b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.files small{color:var(--mu);font-size:12px}
+.files li.err small{color:var(--red)}
+.fmt{margin:0;padding:0;list-style:none;display:grid;gap:4px;font-size:15px}
+.fmt b{font-family:"JetBrains Mono",monospace}
+textarea{width:100%;min-height:150px;resize:vertical;background:var(--sf2);color:var(--ink);border:1px solid var(--ln);border-radius:12px;padding:12px;font:15px/1.5 Inter,sans-serif}
+textarea:focus,button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.go{width:100%;margin-top:14px;border:0;border-radius:12px;background:var(--ink);color:var(--bg);font:700 16px Inter,sans-serif;padding:14px;cursor:pointer;min-height:50px}
+.go:disabled{opacity:.55;cursor:wait}
+.samples{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.sample{display:flex;justify-content:space-between;gap:10px;text-align:left;border:1px solid var(--ln);background:none;color:var(--ink);border-radius:10px;padding:9px 12px;font:500 14px Inter,sans-serif;cursor:pointer}
+.sample[aria-pressed=true]{border-color:var(--ink)}
+.sample span{color:var(--mu);white-space:nowrap}
+.note{font-size:13px;color:var(--mu);margin:10px 0 0}
+.status{margin-top:10px;font-size:14px;padding:10px 12px;border-radius:10px;background:var(--sf2)}
+.bento{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px}
+.c6{grid-column:span 6}.c4{grid-column:span 4}.c3{grid-column:span 3}.c2{grid-column:span 2}
+.head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.from{color:var(--mu);font-size:14px;margin:0}
+.badge{font:700 12px "JetBrains Mono",monospace;padding:5px 9px;border-radius:7px;white-space:nowrap}
+.b-hoch{background:var(--redbg);color:var(--red)}.b-mittel{background:var(--goldbg);color:var(--gold)}.b-niedrig{background:var(--greenbg);color:var(--green)}
+.kurz{font-size:19px;line-height:1.45;margin:8px 0 0;font-weight:500}
+.frist{background:var(--redbg);border-color:color-mix(in srgb,var(--red) 40%,var(--ln))}
+.frist h2,.frist .big{color:var(--red)}
+.big{font:800 clamp(52px,7vw,84px)/1 "JetBrains Mono",monospace;letter-spacing:-.04em}
+.big small{font-size:.32em;letter-spacing:0;margin-left:6px}
+.fdate{font:700 18px "JetBrains Mono",monospace;margin:6px 0 2px}
+.track{position:relative;height:10px;border-radius:6px;background:color-mix(in srgb,var(--red) 18%,transparent);margin:16px 0 6px}
+.track i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:var(--red)}
+.track em{position:absolute;top:-5px;width:4px;height:20px;border-radius:2px;background:var(--ink)}
+.tl{display:flex;justify-content:space-between;font-size:12px;color:var(--mu)}
+.more{margin:12px 0 0;padding:0;list-style:none;font-size:14px}
+.more li{padding:6px 0;border-top:1px solid color-mix(in srgb,var(--red) 25%,transparent);display:flex;gap:10px}
+.more b{font-family:"JetBrains Mono",monospace;white-space:nowrap}
+.geld{background:var(--goldbg);border-color:color-mix(in srgb,var(--gold) 40%,var(--ln))}
+.geld h2{color:var(--gold)}
+.amt{font:800 clamp(26px,2.5vw,34px)/1.1 "JetBrains Mono",monospace;color:var(--gold);white-space:nowrap}
+.amtfor{font-size:14px;margin:2px 0 12px}
+.todo h2{color:var(--green)}
+.todo ol{margin:0;padding:0;list-style:none;counter-reset:s}
+.todo li{counter-increment:s;display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start;padding:8px 0;border-top:1px solid var(--ln)}
+.todo li:first-child{border-top:0}
+.todo input{width:22px;height:22px;margin:2px 0 0;accent-color:var(--green)}
+.todo li.done span{text-decoration:line-through;color:var(--mu)}
+.info h2{color:var(--blue)}
+.info ul{margin:0;padding-left:18px}
+.words dl{margin:0}
+.words dt{font-weight:700;margin-top:8px;overflow-wrap:anywhere;hyphens:auto}.words dd{margin:0;color:var(--mu);font-size:15px}
+.reply pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.6 "JetBrains Mono",monospace;background:var(--sf2);border:1px solid var(--ln);border-radius:12px;padding:14px;margin:0;max-height:360px;overflow:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.btn{border:1px solid var(--ln);background:var(--sf2);color:var(--ink);border-radius:10px;padding:9px 13px;font:600 14px Inter,sans-serif;cursor:pointer;min-height:42px}
+.btn:hover{border-color:var(--ink)}
+.orig{font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--mu)}
+mark.d{background:var(--redbg);color:var(--red);font-weight:700;border-radius:4px;padding:0 3px}
+mark.e{background:var(--goldbg);color:var(--gold);font-weight:700;border-radius:4px;padding:0 3px}
+details summary{cursor:pointer;font-weight:600}
+.warn{font-size:13px;color:var(--mu);border-left:3px solid var(--blue);padding-left:10px}
+[dir=rtl]{text-align:right}
+.list{display:grid;gap:10px}
+.row{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;background:var(--sf);border:1px solid var(--ln);border-radius:14px;padding:12px 14px}
+.days{font:800 26px/1 "JetBrains Mono",monospace;text-align:center;min-width:64px}
+.days small{display:block;font:500 11px Inter,sans-serif;color:var(--mu);margin-top:3px}
+.row p{margin:0;font-size:14px;color:var(--mu)}
+.x{border:0;background:none;color:var(--mu);font-size:20px;cursor:pointer;min-width:44px;min-height:44px}
+.howto{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:14px}
+.howto .tile b{font:800 30px "JetBrains Mono",monospace;color:var(--blue)}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.panel{position:static}.c4,.c3,.c2{grid-column:span 6}}
+@media(min-width:901px) and (max-width:1100px){.c2{grid-column:span 3}.c4{grid-column:span 6}}
+@media(max-width:600px){nav{order:3;width:100%}nav button{flex:1;padding:8px 6px;font-size:13px}.logo span{font-size:15px}}
+@media(prefers-reduced-motion:no-preference){.track i{transition:width .8s ease}}
+</style>
+
+<header><div class="wrap bar">
+  <div class="logo"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="16" cy="16" r="14" stroke="currentColor" stroke-width="2.4"/><path d="M16 5l4 11-4 11-4-11z" fill="var(--red)"/><circle cx="16" cy="16" r="2.2" fill="var(--bg)"/></svg><span>Behörden-Übersetzer</span></div>
+  <nav aria-label="Bereiche"><button data-v="read" aria-current="true">Brief</button><button data-v="dates">Meine Fristen</button><button data-v="how">So geht's</button></nav>
+  <div class="seg" role="group" aria-label="Darstellung"><button data-t="dark" title="Dunkel">☾</button><button data-t="light" title="Hell">☀</button><button data-t="auto" title="Automatisch">◐</button></div>
+</div></header>
+
+<main class="wrap">
+<section id="v-read">
+  <div class="grid">
+    <aside class="panel">
+      <h1>Brief verstehen</h1>
+      <p class="lead">Foto machen oder Text einfügen. Du bekommst eine einfache Erklärung, alle Fristen und einen Antwortbrief.</p>
+      <label class="drop" id="drop" for="file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.6"/><path d="M8.5 6l1.4-2h4.2l1.4 2"/></svg><div><b>Brief hinzufügen</b><small>Foto, Screenshot, PDF, Word, Text … hierher ziehen oder antippen</small></div></label>
+      <div class="pick"><label class="btn" for="cam">Foto machen</label><label class="btn" for="file">Datei wählen</label></div>
+      <input type="file" id="cam" accept="image/*" capture="environment" hidden>
+      <input type="file" id="file" multiple hidden accept="image/*,.heic,.heif,.pdf,.docx,.odt,.doc,.rtf,.txt,.text,.md,.csv,.html,.htm,.xml,.eml">
+      <ul class="files" id="files"></ul>
+      <label class="l" for="txt">… oder Text einfügen</label>
+      <textarea id="txt" placeholder="Hier den Text vom Brief einfügen"></textarea>
+      <label class="l">Erklärung auf</label>
+      <div class="langs" id="langs"></div>
+      <button class="go" id="go">Brief erklären</button>
+      <p class="note" id="webnote" hidden>Hinweis: Auf dieser Webseite ist die Live-Erklärung durch Claude noch nicht eingebaut. Dateien werden schon gelesen, und die Beispiel-Briefe zeigen, wie das Ergebnis aussieht.</p>
+      <div class="status" id="status" hidden></div>
+      <label class="l">Beispiel-Briefe zum Ausprobieren</label>
+      <div class="samples" id="samples"></div>
+      <p class="note">Keine Rechtsberatung. Bei Unsicherheit hilft eine Beratungsstelle (z. B. Verbraucherzentrale, Mieterverein, Sozialberatung).</p>
+    </aside>
+    <div id="result"></div>
+  </div>
+</section>
+
+<section id="v-dates" hidden>
+  <h1>Meine Fristen</h1>
+  <p class="lead">Alle gespeicherten Fristen, die nächste zuerst. Gespeichert nur in diesem Browser.</p>
+  <div class="list" id="dlist"></div>
+</section>
+
+<section id="v-how" hidden>
+  <h1>So geht's</h1>
+  <p class="lead">In vier Schritten vom Brief zur Antwort.</p>
+  <div class="howto">
+    <div class="tile"><b>1</b><h3>Brief erfassen</h3><p>Foto machen oder Text einfügen. Persönliche Daten wie Kundennummern darfst du vorher schwärzen.</p></div>
+    <div class="tile"><b>2</b><h3>Sprache wählen</h3><p>Deutsch (einfach), Türkçe, العربية, Українська oder English. Der Antwortbrief bleibt auf Deutsch, weil das Amt ihn lesen muss.</p></div>
+    <div class="tile"><b>3</b><h3>Frist sichern</h3><p>Rot = Frist, Gold = Geld. Mit „Frist speichern“ landet sie in „Meine Fristen“.</p></div>
+    <div class="tile"><b>4</b><h3>Antworten</h3><p>Antwortbrief prüfen, Lücken in [eckigen Klammern] ausfüllen, unterschreiben, Kopie behalten.</p></div>
+  </div>
+  <div class="tile" style="margin-top:14px"><h2>Diese Dateien kann die App lesen</h2>
+  <ul class="fmt">
+    <li><b>Fotos und Screenshots</b>: JPG, PNG, WebP, GIF, iPhone-Fotos (HEIC, wenn der Browser sie öffnen kann). Mehrere Seiten = mehrere Fotos. Screenshot auch mit Strg+V einfügen.</li>
+    <li><b>PDF</b>: Der Text wird gelesen. Bei gescannten PDFs liest Claude die Seiten als Bild.</li>
+    <li><b>Word</b>: .docx. Alte .doc-Dateien bitte in Word als .docx oder PDF speichern.</li>
+    <li><b>LibreOffice / OpenOffice</b>: .odt</li>
+    <li><b>Text</b>: .txt, .rtf, .md, .csv</li>
+    <li><b>E-Mail und Webseiten</b>: .eml (gespeicherte E-Mail), .html</li>
+  </ul>
+  <p class="note">Gelesener Text erscheint im Textfeld. Du kannst ihn prüfen und Namen oder Nummern vorher löschen.</p></div>
+</section>
+</main>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const DAY=864e5,today=new Date();today.setHours(0,0,0,0);
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const plus=n=>iso(new Date(today.getTime()+n*DAY));
+const de=s=>{const[y,m,d]=s.split('-');return d+'.'+m+'.'+y};
+const left=s=>Math.round((new Date(s+'T00:00:00')-today)/DAY);
+const wd=s=>new Date(s+'T00:00:00').toLocaleDateString('de-DE',{weekday:'long'});
+
+const LANGS=[['de','Deutsch (einfach)','Deutsch in einfacher Sprache'],['tr','Türkçe','Turkish'],['ar','العربية','Arabic'],['uk','Українська','Ukrainian'],['en','English','English']];
+const UI={de:{sum:'Worum geht es?',frist:'Frist',betrag:'Betrag',todo:'Das musst du tun',info:'Das bedeutet der Brief',words:'Schwierige Wörter',reply:'Vorschlag für deinen Antwortbrief',orig:'Original-Brief mit Markierungen',days:'Tage',left:'noch',none:'Keine Frist gefunden',read:'Vorlesen'},
+tr:{sum:'Konu ne?',frist:'Son tarih',betrag:'Tutar',todo:'Yapman gerekenler',info:'Mektubun anlamı',words:'Zor kelimeler',reply:'Cevap mektubu önerisi',orig:'İşaretli orijinal mektup',days:'gün',left:'kaldı',none:'Son tarih bulunamadı',read:'Sesli oku'},
+ar:{sum:'ما موضوع الرسالة؟',frist:'الموعد النهائي',betrag:'المبلغ',todo:'ما عليك فعله',info:'معنى الرسالة',words:'كلمات صعبة',reply:'اقتراح لرسالة الرد',orig:'الرسالة الأصلية مع التمييز',days:'يوم',left:'متبقٍ',none:'لا يوجد موعد نهائي',read:'استمع'},
+uk:{sum:'Про що лист?',frist:'Строк',betrag:'Сума',todo:'Що треба зробити',info:'Що означає лист',words:'Складні слова',reply:'Пропозиція листа-відповіді',orig:'Оригінал листа з позначками',days:'днів',left:'залишилось',none:'Строк не знайдено',read:'Прочитати вголос'},
+en:{sum:'What is it about?',frist:'Deadline',betrag:'Amount',todo:'What you need to do',info:'What the letter means',words:'Difficult words',reply:'Suggested reply letter',orig:'Original letter, highlighted',days:'days',left:'left',none:'No deadline found',read:'Read aloud'}};
+
+const S=[
+{id:'jc',name:'Jobcenter: Unterlagen fehlen',tag:'Mitwirkung',dated:-3,
+text:d=>`Jobcenter Musterstadt · Team 412
+Musterstadt, den ${de(d(-3))}
+
+Aufforderung zur Mitwirkung (§§ 60, 66 SGB I)
+BG-Nummer: 12345BG0067890
+
+Sehr geehrte Frau Yılmaz,
+
+zur Prüfung Ihres Weiterbewilligungsantrags benötigen wir noch folgende Unterlagen:
+– Kontoauszüge aller Konten der letzten 3 Monate
+– aktuelle Nebenkostenabrechnung Ihrer Wohnung
+– Nachweis über das Einkommen aus Ihrem Minijob (Lohnabrechnungen)
+
+Bitte reichen Sie die Unterlagen bis zum ${de(d(11))} ein.
+
+Kommen Sie Ihrer Mitwirkungspflicht bis zu diesem Termin nicht nach, können die Leistungen ganz oder teilweise bis zur Nachholung der Mitwirkung versagt werden (§ 66 SGB I). Ihr derzeitiger Anspruch beträgt monatlich 1.084,37 €.
+
+Mit freundlichen Grüßen
+Im Auftrag
+Schneider`,
+r:d=>({absender:'Jobcenter Musterstadt',art:'Aufforderung zur Mitwirkung',dringlichkeit:'hoch',
+kurz:'Das Jobcenter braucht noch Papiere von dir. Sonst kann es dein Geld stoppen.',
+erklaerung:['Du hast beantragt, dass du weiter Geld vom Jobcenter bekommst.','Das Jobcenter prüft den Antrag. Dafür fehlen noch 3 Dinge.','Wenn die Papiere nicht rechtzeitig da sind, kann das Jobcenter die Zahlung ganz oder teilweise stoppen. Wenn du die Papiere später schickst, kann das Geld wieder fließen.','Du bekommst im Moment 1.084,37 € im Monat.'],
+fristen:[{datum:d(11),was:'Unterlagen beim Jobcenter abgeben'}],
+betraege:[{betrag:'1.084,37 €',wofuer:'Deine monatliche Leistung, die gestoppt werden könnte'}],
+aufgaben:['Kontoauszüge der letzten 3 Monate von allen Konten ausdrucken.','Nebenkostenabrechnung der Wohnung kopieren.','Lohnabrechnungen vom Minijob kopieren.','Alles mit Antwortbrief abgeben: persönlich gegen Eingangsstempel, per Post oder im Online-Postfach (jobcenter.digital).','Kopien von allem behalten.'],
+fachwoerter:[{wort:'Mitwirkung',erklaerung:'Du musst helfen, damit das Amt deinen Fall prüfen kann, zum Beispiel Papiere schicken.'},{wort:'Weiterbewilligungsantrag',erklaerung:'Antrag, damit du nach Ende des Zeitraums weiter Geld bekommst.'},{wort:'versagt',erklaerung:'Das Amt zahlt nicht, bis die Papiere da sind.'},{wort:'BG-Nummer',erklaerung:'Deine Nummer beim Jobcenter. Schreib sie auf jeden Brief.'}],
+antwortbrief:`[Vorname Nachname]
+[Straße Hausnummer]
+[PLZ Ort]
+
+Jobcenter Musterstadt
+Team 412
+
+[Ort], ${de(d(0))}
+
+BG-Nummer: 12345BG0067890
+Ihre Aufforderung zur Mitwirkung vom ${de(d(-3))}
+
+Sehr geehrte Damen und Herren,
+
+anbei sende ich Ihnen die angeforderten Unterlagen:
+– Kontoauszüge der letzten 3 Monate
+– Nebenkostenabrechnung
+– Lohnabrechnungen aus meinem Minijob
+
+Bitte bestätigen Sie mir den Eingang.
+
+Mit freundlichen Grüßen
+
+[Unterschrift]`,
+hinweis:'Wenn du ein Papier nicht rechtzeitig bekommst: Schick, was du hast, und schreib, wann der Rest kommt.'})},
+{id:'kk',name:'Krankenkasse: Beitrag offen',tag:'Mahnung',dated:-5,
+text:d=>`Gesunde Kasse · Beitragseinzug
+${de(d(-5))}
+
+Zahlungserinnerung – Beitragsrückstand
+Versichertennummer: A123456789
+
+Sehr geehrter Herr Kovalenko,
+
+in Ihrem Beitragskonto ist ein Rückstand entstanden. Für die Monate September und Oktober sind Beiträge zur freiwilligen Krankenversicherung von insgesamt 287,40 € offen. Zusätzlich wird ein Säumniszuschlag von 3,00 € erhoben.
+
+Bitte überweisen Sie den Gesamtbetrag von 290,40 € bis zum ${de(d(9))} auf das unten genannte Konto.
+
+Bei weiterem Zahlungsverzug ruht Ihr Leistungsanspruch gemäß § 16 Abs. 3a SGB V, ausgenommen Behandlungen bei akuten Erkrankungen und Schmerzzuständen. Wenn Sie nicht zahlen können, sprechen Sie uns bitte an. Eine Ratenzahlung ist möglich.
+
+Ihre Gesunde Kasse`,
+r:d=>({absender:'Gesunde Kasse (Krankenkasse)',art:'Zahlungserinnerung',dringlichkeit:'hoch',
+kurz:'Du hast 2 Monate keinen Beitrag an die Krankenkasse bezahlt. Du sollst 290,40 € überweisen.',
+erklaerung:['Du bist freiwillig versichert und zahlst den Beitrag selbst.','Für September und Oktober fehlt Geld. Dazu kommen 3,00 € Strafgebühr.','Wenn du weiter nicht zahlst, bekommst du nur noch Notfall-Behandlung.','Wenn du das Geld nicht auf einmal hast: Du kannst Raten anfragen.'],
+fristen:[{datum:d(9),was:'290,40 € überweisen oder Raten anfragen'}],
+betraege:[{betrag:'290,40 €',wofuer:'Gesamt: 287,40 € Beiträge + 3,00 € Säumniszuschlag'}],
+aufgaben:['Prüfen: Habe ich September und Oktober wirklich nicht bezahlt? Kontoauszug ansehen.','Wenn ja: 290,40 € überweisen, Versichertennummer als Verwendungszweck.','Wenn das Geld nicht reicht: Antwortbrief schicken und Raten anfragen, vor der Frist.','Lastschrift einrichten, damit es nicht wieder passiert.'],
+fachwoerter:[{wort:'Beitragsrückstand',erklaerung:'Geld, das du der Krankenkasse noch schuldest.'},{wort:'Säumniszuschlag',erklaerung:'Kleine Strafgebühr, weil du zu spät bezahlt hast.'},{wort:'Leistungsanspruch ruht',erklaerung:'Die Kasse zahlt eine Zeit lang nur noch Notfälle.'}],
+antwortbrief:`[Vorname Nachname]
+[Straße Hausnummer]
+[PLZ Ort]
+
+Gesunde Kasse
+Beitragseinzug
+
+[Ort], ${de(d(0))}
+
+Versichertennummer: A123456789
+Ihre Zahlungserinnerung vom ${de(d(-5))}
+
+Sehr geehrte Damen und Herren,
+
+ich kann den offenen Betrag von 290,40 € leider nicht auf einmal bezahlen. Ich bitte um Ratenzahlung in Höhe von [Betrag] € monatlich, beginnend am [Datum].
+
+Bitte bestätigen Sie mir die Vereinbarung schriftlich.
+
+Mit freundlichen Grüßen
+
+[Unterschrift]`,
+hinweis:'Notfälle und Schmerzen werden immer behandelt, auch bei Schulden.'})},
+{id:'vm',name:'Vermieter: Nebenkosten',tag:'Nachzahlung',dated:-2,
+text:d=>`Hausverwaltung Berger GmbH
+${de(d(-2))}
+
+Betriebskostenabrechnung für den Zeitraum 01.01.2025 – 31.12.2025
+Mietobjekt: Lindenstraße 8, 2. OG links
+
+Sehr geehrte Familie Haddad,
+
+anbei erhalten Sie die Abrechnung der Betriebskosten für 2025.
+Gesamtkosten Ihr Anteil: 2.812,86 €
+Geleistete Vorauszahlungen: 2.400,00 €
+Nachzahlung: 412,86 €
+
+Bitte überweisen Sie die Nachzahlung bis zum ${de(d(30))}.
+Ab dem 01.02.2027 erhöhen wir die monatliche Vorauszahlung von 200,00 € auf 235,00 €.
+
+Einwendungen gegen die Abrechnung sind innerhalb von zwölf Monaten nach Zugang mitzuteilen (§ 556 Abs. 3 BGB).
+
+Mit freundlichen Grüßen
+Hausverwaltung Berger GmbH`,
+r:d=>({absender:'Hausverwaltung Berger GmbH',art:'Nebenkostenabrechnung 2025',dringlichkeit:'mittel',
+kurz:'Ihr habt 2025 mehr Nebenkosten verbraucht als bezahlt. Ihr sollt 412,86 € nachzahlen.',
+erklaerung:['Jeden Monat zahlt ihr 200 € für Heizung, Wasser, Müll usw. Das ist eine Vorauszahlung.','Am Ende des Jahres wird gerechnet: Es hat 2.812,86 € gekostet, bezahlt habt ihr 2.400,00 €.','Die Differenz sind 412,86 €.','Ab Februar 2027 zahlt ihr jeden Monat 235 € statt 200 €.','Ihr dürft die Rechnung prüfen und Belege ansehen. Dafür habt ihr 12 Monate Zeit.'],
+fristen:[{datum:d(30),was:'412,86 € Nachzahlung überweisen'},{datum:'2027-02-01',was:'Ab jetzt 235 € Vorauszahlung im Monat'},{datum:plus(363),was:'Letzter Tag für Einwände gegen die Abrechnung (ca. 12 Monate)'}],
+betraege:[{betrag:'412,86 €',wofuer:'Nachzahlung für 2025'},{betrag:'235,00 €',wofuer:'Neue monatliche Vorauszahlung ab 01.02.2027'}],
+aufgaben:['Abrechnung mit dem Vorjahr vergleichen: Was ist viel teurer geworden?','Bei Zweifeln: Belege bei der Hausverwaltung ansehen (Antwortbrief unten) oder Mieterverein fragen.','Nachzahlung bis zur Frist überweisen.','Dauerauftrag ab Februar 2027 auf 235 € ändern.','Wenn ihr Bürgergeld oder Wohngeld bekommt: Abrechnung beim Amt einreichen, oft wird die Nachzahlung übernommen.'],
+fachwoerter:[{wort:'Betriebskosten',erklaerung:'Nebenkosten: Heizung, Wasser, Müll, Hausmeister, Versicherung.'},{wort:'Vorauszahlung',erklaerung:'Monatlicher Abschlag, den ihr schon im Voraus zahlt.'},{wort:'Einwendungen',erklaerung:'Ihr sagt schriftlich, dass ihr mit der Abrechnung nicht einverstanden seid.'}],
+antwortbrief:`[Vorname Nachname]
+Lindenstraße 8, 2. OG links
+[PLZ Ort]
+
+Hausverwaltung Berger GmbH
+
+[Ort], ${de(d(0))}
+
+Betriebskostenabrechnung 2025 vom ${de(d(-2))}
+
+Sehr geehrte Damen und Herren,
+
+ich habe Ihre Abrechnung erhalten. Bevor ich die Nachzahlung leiste, möchte ich die Belege einsehen, besonders für [Heizkosten / Wasser / …].
+
+Bitte nennen Sie mir einen Termin zur Belegeinsicht.
+
+Mit freundlichen Grüßen
+
+[Unterschrift]`,
+hinweis:'Wenn die Abrechnung später als 12 Monate nach Ende des Zeitraums kommt, müsst ihr meist nicht nachzahlen.'})}];
+
+let lang=store.get('bu-lang','de'),cur=null,items=[],sample=null,tts=null;
+
+/* theme */
+const setTheme=t=>{const r=document.documentElement;if(t==='auto')r.removeAttribute('data-theme');else r.setAttribute('data-theme',t);document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));store.set('bu-theme',t)};
+document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>setTheme(b.dataset.t));
+setTheme(store.get('bu-theme','dark'));
+
+/* views */
+const show=v=>{['read','dates','how'].forEach(x=>$('#v-'+x).hidden=x!==v);document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===v));if(v==='dates')renderDates();window.scrollTo(0,0)};
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
+
+/* languages */
+const drawLangs=()=>{$('#langs').innerHTML=LANGS.map(([k,n])=>`<button class="chip" data-l="${k}" aria-pressed="${k===lang}">${n}</button>`).join('')};
+$('#langs').onclick=e=>{const b=e.target.closest('[data-l]');if(!b)return;lang=b.dataset.l;store.set('bu-lang',lang);drawLangs();if(cur&&cur.lang!==lang)note('Tippe auf „Brief erklären“, um die Erklärung in der neuen Sprache zu bekommen.');else note('')};
+drawLangs();
+
+/* samples */
+$('#samples').innerHTML=S.map(s=>`<button class="sample" data-s="${s.id}"><b>${esc(s.name)}</b><span>${esc(s.tag)}</span></button>`).join('');
+$('#samples').onclick=e=>{const b=e.target.closest('[data-s]');if(b)loadSample(b.dataset.s)};
+function loadSample(id){const s=S.find(x=>x.id===id);document.querySelectorAll('.sample').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===id));const t=s.text(plus);$('#txt').value=t;items=[];drawFiles();cur={r:s.r(plus),text:t,lang:'de'};render(cur.r,t,'de');$('#status').hidden=true}
+
+/* files */
+const CDN='https://cdnjs.cloudflare.com/ajax/libs/';
+const loaded={};
+const load=src=>loaded[src]||(loaded[src]=new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>{delete loaded[src];no(new Error('lib'))};document.head.append(s)}));
+const pdfLib=async()=>{await load(CDN+'pdf.js/3.11.174/pdf.min.js');await load(CDN+'pdf.js/3.11.174/pdf.worker.min.js');pdfjsLib.GlobalWorkerOptions.workerSrc=CDN+'pdf.js/3.11.174/pdf.worker.min.js';return pdfjsLib};
+const maxImg=async()=>{try{return (await sample?.limits())?.images?.maxCount||5}catch{return 5}};
+const ext=f=>(f.name.split('.').pop()||'').toLowerCase();
+const OKIMG=['image/jpeg','image/png','image/webp','image/gif'];
+async function toJpeg(src){const bmp=await createImageBitmap(src);const c=document.createElement('canvas');const k=Math.min(1,2000/Math.max(bmp.width,bmp.height));c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);return new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(),'image/jpeg',.88))}
+async function readText(f){const buf=await f.arrayBuffer();let t=new TextDecoder('utf-8').decode(buf);if(t.includes('\uFFFD'))t=new TextDecoder('windows-1252').decode(buf);return t}
+function rtf(t){const skip=/^\{\\(?:\*|fonttbl|colortbl|stylesheet|info|pict|header|footer)/;let o='',k=0;while(k<t.length){if(t[k]==='{'&&skip.test(t.slice(k,k+14))){let d=0;do{if(t[k]==='\\'){k+=2;continue}if(t[k]==='{')d++;else if(t[k]==='}')d--;k++}while(d>0&&k<t.length);continue}o+=t[k++]}
+  const cp=h=>new TextDecoder('windows-1252').decode(new Uint8Array([parseInt(h,16)]));
+  return o.replace(/\\u(-?\d+) ?(?:\\'[0-9a-f]{2}|[^\\{}])?/gi,(m,n)=>String.fromCharCode(n<0?+n+65536:+n)).replace(/\\'([0-9a-f]{2})/gi,(m,h)=>cp(h)).replace(/\\(?:par|line)\b ?/g,'\n').replace(/\\tab\b ?/g,' ').replace(/\\[a-z]+-?\d* ?/gi,'').replace(/\\([\\{}])/g,'$1').replace(/[{}]/g,'').replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim()}
+function qp(s){return s.replace(/=\r?\n/g,'').replace(/(?:=[0-9A-F]{2})+/g,m=>{try{return new TextDecoder().decode(new Uint8Array(m.slice(1).split('=').map(h=>parseInt(h,16))))}catch{return m}})}
+function b64(s){try{return new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0)))}catch{return s}}
+function eml(raw){const cut=raw.search(/\r?\n\r?\n/);const head=raw.slice(0,cut),body=raw.slice(cut).trim();const h=n=>{const m=head.match(new RegExp('^'+n+':\\s*(.*)$','im'));return m?m[1].replace(/=\?utf-8\?[bq]\?(.*?)\?=/gi,(x,v)=>/\?b\?/i.test(x)?b64(v):qp(v.replace(/_/g,' '))):''};
+  let txt=body;const bm=head.match(/boundary="?([^";\r\n]+)"?/i)||body.match(/boundary="?([^";\r\n]+)"?/i);
+  const dec=(part)=>{const c=part.search(/\r?\n\r?\n/);const ph=part.slice(0,c),pb=part.slice(c).trim();let v=/base64/i.test(ph)?b64(pb):/quoted-printable/i.test(ph)?qp(pb):pb;if(/text\/html/i.test(ph))v=new DOMParser().parseFromString(v,'text/html').body.textContent;return v};
+  if(bm){const parts=body.split('--'+bm[1]);const plain=parts.find(p=>/content-type:\s*text\/plain/i.test(p))||parts.find(p=>/content-type:\s*text\/html/i.test(p));if(plain)txt=dec(plain)}
+  else txt=dec(head.match(/^content-[\s\S]*$/im)?head+'\n\n'+body:'\n\n'+body);
+  return `Von: ${h('From')}\nBetreff: ${h('Subject')}\nDatum: ${h('Date')}\n\n${txt}`.trim()}
+async function extract(f){
+  const e=ext(f),type=f.type;
+  if(OKIMG.includes(type))return{kind:'image',blob:f};
+  if(type.startsWith('image/')||['heic','heif','bmp','tif','tiff'].includes(e)){try{return{kind:'image',blob:await toJpeg(f)}}catch{throw 'Dieses Bildformat kann der Browser nicht öffnen. Bitte als JPG speichern oder einen Screenshot machen.'}}
+  if(e==='pdf'||type==='application/pdf'){
+    const lib=await pdfLib().catch(()=>{throw 'PDF-Leser konnte nicht geladen werden.'});
+    const doc=await lib.getDocument({data:await f.arrayBuffer()}).promise;let out='';
+    for(let i=1;i<=Math.min(doc.numPages,30);i++){const pg=await doc.getPage(i);const tc=await pg.getTextContent();let line='',y=null;for(const it of tc.items){const ny=it.transform[5];if(y!==null&&Math.abs(ny-y)>2){out+=line.trimEnd()+'\n';line=''}line+=it.str+(it.hasEOL?'\n':'');y=ny}out+=line+'\n\n'}
+    if(out.replace(/\s/g,'').length>40*Math.min(doc.numPages,30)/3)return{kind:'text',text:out.replace(/\n{3,}/g,'\n\n').trim(),info:doc.numPages+(doc.numPages===1?' Seite':' Seiten')+', Text gelesen'};
+    const n=Math.min(doc.numPages,await maxImg()),imgs=[];
+    for(let i=1;i<=n;i++){const pg=await doc.getPage(i);const v0=pg.getViewport({scale:1});const vp=pg.getViewport({scale:1600/v0.width});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;imgs.push(await new Promise(ok=>c.toBlob(ok,'image/jpeg',.85)))}
+    return{kind:'images',blobs:imgs,info:'Gescannt: '+n+' Seite(n) als Bild'+(doc.numPages>n?' (von '+doc.numPages+')':'')}}
+  if(e==='docx'){await load(CDN+'mammoth/1.6.0/mammoth.browser.min.js').catch(()=>{throw 'Word-Leser konnte nicht geladen werden.'});const r=await mammoth.extractRawText({arrayBuffer:await f.arrayBuffer()});return{kind:'text',text:r.value.replace(/\n{3,}/g,'\n\n').trim()}}
+  if(e==='odt'){await load(CDN+'jszip/3.10.1/jszip.min.js').catch(()=>{throw 'Leser konnte nicht geladen werden.'});const z=await JSZip.loadAsync(await f.arrayBuffer());const x=new DOMParser().parseFromString(await z.file('content.xml').async('string'),'application/xml');return{kind:'text',text:[...x.getElementsByTagNameNS('*','p'),...[]].map(p=>p.textContent).join('\n').trim()}}
+  if(e==='doc')throw 'Altes Word-Format (.doc). Bitte in Word „Speichern unter“ → .docx oder PDF wählen.';
+  if(e==='pages')throw 'Pages-Datei. Bitte als PDF oder Word exportieren.';
+  if(e==='rtf')return{kind:'text',text:rtf(await readText(f))};
+  if(e==='eml'||type==='message/rfc822')return{kind:'text',text:eml(await readText(f))};
+  if(['html','htm','xml'].includes(e)||type==='text/html'){const d=new DOMParser().parseFromString(await readText(f),'text/html');d.querySelectorAll('script,style').forEach(n=>n.remove());return{kind:'text',text:(d.body?.innerText||d.body?.textContent||'').replace(/\n{3,}/g,'\n\n').trim()}}
+  if(type.startsWith('text/')||['txt','text','md','csv','log'].includes(e))return{kind:'text',text:(await readText(f)).trim()};
+  throw 'Dieses Dateiformat geht leider nicht. Bitte PDF, Word, Text oder ein Foto nehmen.';
+}
+function drawFiles(){
+  $('#files').innerHTML=items.map((it,i)=>`<li class="${it.err?'err':''}">${it.thumb?`<img src="${it.thumb}" alt="">`:`<span class="ic">${esc((it.ext||'?').slice(0,4).toUpperCase())}</span>`}<div><b>${esc(it.name)}</b><small>${esc(it.err||it.info||'')}</small></div><button class="x" data-rm="${i}" aria-label="Datei entfernen">×</button></li>`).join('');
+}
+$('#files').onclick=e=>{const b=e.target.closest('[data-rm]');if(!b)return;const it=items.splice(+b.dataset.rm,1)[0];if(it&&it.text){const t=$('#txt');t.value=t.value.replace(it.text,'').replace(/\n{3,}/g,'\n\n').trim()}drawFiles()};
+async function addFiles(list){
+  const fs=[...list];if(!fs.length)return;
+  if(cur&&cur.lang==='de'&&!items.length&&document.querySelector('.sample[aria-pressed=true]')){$('#txt').value='';document.querySelectorAll('.sample').forEach(b=>b.setAttribute('aria-pressed',false))}
+  for(const f of fs){
+    const it={name:f.name||'Screenshot',ext:ext(f),info:'wird gelesen …'};items.push(it);drawFiles();
+    try{const r=await extract(f);
+      if(r.kind==='image'){it.blobs=[r.blob];it.thumb=URL.createObjectURL(r.blob);it.info='Bild – Claude liest es'}
+      else if(r.kind==='images'){it.blobs=r.blobs;it.thumb=URL.createObjectURL(r.blobs[0]);it.info=r.info}
+      else{if(!r.text)throw 'In der Datei wurde kein Text gefunden.';it.text=r.text;const t=$('#txt');t.value=(t.value.trim()?t.value.trim()+'\n\n――――――\n\n':'')+r.text;it.info=(r.info||'Text gelesen')+' · '+r.text.length.toLocaleString('de-DE')+' Zeichen'}
+    }catch(err){it.err=typeof err==='string'?err:'Die Datei konnte nicht gelesen werden.'}
+    drawFiles();
+  }
+  const n=items.filter(i=>!i.err).length;note(n?'Bereit. Tippe auf „Brief erklären“.':'',false);
+}
+$('#file').onchange=e=>{addFiles(e.target.files);e.target.value=''};
+$('#cam').onchange=e=>{addFiles(e.target.files);e.target.value=''};
+const dz=$('.panel');
+['dragenter','dragover'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();$('#drop').classList.add('over')}));
+['dragleave','drop'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();if(t==='drop'||!dz.contains(e.relatedTarget))$('#drop').classList.remove('over')}));
+dz.addEventListener('drop',e=>addFiles(e.dataTransfer.files));
+document.addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])];if(fs.length){e.preventDefault();addFiles(fs.map((f,i)=>f.name&&f.name!=='image.png'?f:new File([f],'Screenshot '+(items.length+i+1)+'.png',{type:f.type})))}});
+const note=(t,isErr)=>{const s=$('#status');s.hidden=!t;s.textContent=t||'';s.style.color=isErr?'var(--red)':''};
+
+/* render */
+function hl(t){return esc(t).replace(/\b\d{1,2}\.\d{1,2}\.\d{2,4}\b/g,m=>`<mark class="d">${m}</mark>`).replace(/\b\d{1,3}(?:\.\d{3})*,\d{2}\s?(?:€|EUR|Euro)/g,m=>`<mark class="e">${m}</mark>`)}
+function render(r,orig,forceLang){
+  const L=forceLang||'de',u=UI[L]||UI.de,dir=L==='ar'?'rtl':'ltr';
+  const fr=(r.fristen||[]).filter(f=>f&&f.datum).sort((a,b)=>a.datum<b.datum?-1:1);
+  const next=fr.find(f=>left(f.datum)>=0)||fr[0];
+  let fTile;
+  if(next){const n=left(next.datum),span=Math.max(14,n+7),pct=Math.min(100,Math.max(0,(1-n/span)*100));
+    fTile=`<div class="tile frist c4"><h2>⏱ ${u.frist}</h2>
+    <div class="big">${n<0?'!':n}<small>${n<0?'abgelaufen':u.days+' '+u.left}</small></div>
+    <div class="fdate">${wd(next.datum)}, ${de(next.datum)}</div><div dir="${dir}">${esc(next.was)}</div>
+    <div class="track" aria-hidden="true"><i style="width:${pct}%"></i><em style="left:calc(${pct}% - 2px)"></em></div>
+    <div class="tl"><span>heute</span><span>Frist</span></div>
+    ${fr.length>1?`<ul class="more">${fr.filter(f=>f!==next).map(f=>`<li><b>${de(f.datum)}</b><span dir="${dir}">${esc(f.was)}</span></li>`).join('')}</ul>`:''}
+    <div class="btns"><button class="btn" id="saveF">＋ Frist speichern</button></div></div>`}
+  else fTile=`<div class="tile frist c4"><h2>⏱ ${u.frist}</h2><p>${u.none}</p></div>`;
+  const b=r.betraege||[];
+  const gTile=`<div class="tile geld c2"><h2>€ ${u.betrag}</h2>${b.length?b.map(x=>`<div class="amt">${esc(x.betrag)}</div><p class="amtfor" dir="${dir}">${esc(x.wofuer)}</p>`).join(''):'<p>–</p>'}</div>`;
+  const badge={hoch:['b-hoch','DRINGEND'],mittel:['b-mittel','BALD ERLEDIGEN'],niedrig:['b-niedrig','IN RUHE']}[r.dringlichkeit]||['b-mittel','PRÜFEN'];
+  $('#result').innerHTML=`<div class="bento">
+  <div class="tile c6"><div class="head"><p class="from">${esc(r.absender)} · ${esc(r.art)}</p><span class="badge ${badge[0]}">${badge[1]}</span></div>
+    <p class="kurz" dir="${dir}">${esc(r.kurz)}</p>
+    <div class="btns"><button class="btn" id="speak" hidden>🔊 ${u.read}</button></div></div>
+  ${fTile}${gTile}
+  <div class="tile todo c3"><h2>✓ ${u.todo}</h2><ol dir="${dir}">${(r.aufgaben||[]).map((a,i)=>`<li><input type="checkbox" id="t${i}" aria-label="erledigt"><span>${esc(a)}</span></li>`).join('')}</ol></div>
+  <div class="tile info c3"><h2>ℹ ${u.info}</h2><ul dir="${dir}">${(r.erklaerung||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${r.hinweis?`<p class="warn" dir="${dir}">${esc(r.hinweis)}</p>`:''}</div>
+  <div class="tile reply c4"><h2>✉ ${u.reply}</h2>${r.antwort_erklaerung?`<p dir="${dir}" style="margin:0 0 10px">${esc(r.antwort_erklaerung)}</p>`:''}<pre id="letter">${esc(r.antwortbrief)}</pre>
+    <div class="btns"><button class="btn" id="copy">Kopieren</button><span class="note" id="copied"></span></div></div>
+  <div class="tile words c2"><h2>Aa ${u.words}</h2><dl dir="${dir}">${(r.fachwoerter||[]).map(w=>`<dt>${esc(w.wort)}</dt><dd>${esc(w.erklaerung)}</dd>`).join('')}</dl></div>
+  ${orig?`<div class="tile c6"><details><summary>${u.orig}</summary><p class="orig">${hl(orig)}</p></details></div>`:''}
+  </div>`;
+  document.querySelectorAll('.todo input').forEach(c=>c.onchange=()=>c.parentElement.classList.toggle('done',c.checked));
+  $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(r.antwortbrief);$('#copied').textContent='Kopiert.'}catch{$('#copied').textContent='Bitte Text markieren und kopieren.'}};
+  const sf=$('#saveF');if(sf)sf.onclick=()=>{const list=store.get('bu-dates',null)||[];fr.forEach(f=>{if(!list.some(x=>x.datum===f.datum&&x.was===f.was))list.push({datum:f.datum,was:f.was,von:r.absender})});store.set('bu-dates',list);sf.textContent='✓ Gespeichert';};
+  const sp=$('#speak');if(tts){sp.hidden=false;sp.onclick=()=>{const t=[r.kurz,...(r.erklaerung||[]),...(r.aufgaben||[])].join(' ').slice(0,1990);tts.speak(t,{language:L}).catch(()=>{})}}
+}
+
+/* deadlines list */
+function renderDates(){
+  let list=store.get('bu-dates',null),ex=false;
+  if(!list||!list.length){ex=true;list=[{datum:plus(11),was:'Unterlagen beim Jobcenter abgeben',von:'Jobcenter Musterstadt'},{datum:plus(30),was:'Nebenkosten-Nachzahlung 412,86 € überweisen',von:'Hausverwaltung Berger'}]}
+  list.sort((a,b)=>a.datum<b.datum?-1:1);
+  $('#dlist').innerHTML=(ex?'<p class="note">Beispiel-Einträge. Sie verschwinden, sobald du eine eigene Frist speicherst.</p>':'')+list.map((f,i)=>{const n=left(f.datum),c=n<0?'var(--mu)':n<=7?'var(--red)':n<=21?'var(--gold)':'var(--green)';
+    return `<div class="row"><div class="days" style="color:${c}">${n<0?'–':n}<small>${n<0?'vorbei':n===1?'Tag':'Tage'}</small></div><div><b>${esc(f.was)}</b><p>${de(f.datum)} · ${esc(f.von||'')}</p></div>${ex?'<span></span>':`<button class="x" data-i="${i}" aria-label="Frist löschen">×</button>`}</div>`}).join('');
+  $('#dlist').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;list.splice(+b.dataset.i,1);store.set('bu-dates',list);renderDates()};
+}
+
+/* Claude */
+const PROMPT=(L,text,hasImg)=>`Du hilfst Menschen, die Briefe von Behörden, Krankenkassen, Jobcenter oder Vermietern nicht gut verstehen.
+Heute ist ${iso(today)}.
+${hasImg?(hasImg>1?'Die '+hasImg+' Bilder zeigen die Seiten eines Briefs, in Reihenfolge.':'Das Bild zeigt einen Brief.')+' Lies den Text darauf genau.':''}
+${text?'Brieftext:\n"""\n'+text.slice(0,12000)+'\n"""':''}
+
+Erkläre den Brief auf ${L[2]}, in sehr einfacher Sprache: kurze Sätze, keine Fachwörter ohne Erklärung, Du-Form, freundlich und beruhigend.
+Antworte NUR mit einem JSON-Objekt:
+{"absender":string,"art":string (Art des Briefs, kurz),"dringlichkeit":"hoch"|"mittel"|"niedrig",
+"kurz":string (1-2 Sätze: worum geht es, was ist das Wichtigste),
+"erklaerung":[string] (3-5 kurze Sätze),
+"fristen":[{"datum":"YYYY-MM-DD","was":string}] (alle Fristen und Termine; berechne Daten, wenn nur "innerhalb von 14 Tagen" steht, ab dem Briefdatum; leere Liste wenn keine),
+"betraege":[{"betrag":"123,45 €","wofuer":string}],
+"aufgaben":[string] (3-6 konkrete Schritte in Reihenfolge),
+"fachwoerter":[{"wort":string (deutsches Wort aus dem Brief),"erklaerung":string}] (2-5),
+"antwortbrief":string (passender Antwortbrief IMMER auf Deutsch, formell, mit Platzhaltern in [eckigen Klammern], Aktenzeichen übernehmen),
+"antwort_erklaerung":string (1-2 Sätze: was der Antwortbrief sagt),
+"hinweis":string (ein wichtiger Tipp oder Rechte, die die Person hat)}
+Die Felder kurz, erklaerung, was, wofuer, aufgaben, erklaerung der fachwoerter, antwort_erklaerung und hinweis sind auf ${L[2]}. Erfinde nichts, was nicht im Brief steht. Wenn kein Behördenbrief erkennbar ist, sag das in "kurz".`;
+
+$('#go').onclick=async()=>{
+  const text=$('#txt').value.trim();
+  const imgs=items.flatMap(i=>i.blobs||[]),mx=await maxImg();
+  if(!text&&!imgs.length){note('Bitte zuerst einen Brief hinzufügen oder Text einfügen.',true);return}
+  if(items.some(i=>i.info==='wird gelesen …')){note('Moment, die Datei wird noch gelesen.');return}
+  if(!sample){note('Die Live-Erklärung ist hier noch nicht verfügbar. Der Text ist aber gelesen. Probiere einen Beispiel-Brief, um das Ergebnis zu sehen.',true);return}
+  const L=LANGS.find(x=>x[0]===lang),go=$('#go');
+  go.disabled=true;note('Claude liest den Brief … das dauert meist 20–60 Sekunden.');
+  try{
+    const use=imgs.slice(0,mx),opt=use.length?{images:use}:{};
+    if(imgs.length>mx)note('Claude liest die ersten '+mx+' Bilder … das dauert meist 20–60 Sekunden.');
+    const r=await sample.json(PROMPT(L,text,use.length),opt);
+    if(!r||typeof r!=='object'||!r.kurz)throw{code:'invalid_json'};
+    cur={r,text,lang};document.querySelectorAll('.sample').forEach(b=>b.setAttribute('aria-pressed',false));
+    render(r,text||'',lang);note('');
+    if(innerWidth<900)$('#result').scrollIntoView({behavior:'smooth'});
+  }catch(e){
+    const m={not_granted:'Du hast Claude für diese Seite nicht erlaubt. Die Beispiel-Briefe funktionieren trotzdem.',rate_limited:'Gerade zu viele Anfragen. Bitte später noch einmal.',image_rejected:'Das Foto geht nicht. Bitte ein anderes Bild (JPG/PNG) nehmen.',images_unavailable:'Bilder gehen hier nicht. Bitte den Text einfügen.',refused:'Dieser Text kann nicht erklärt werden.',invalid_json:'Die Antwort war unvollständig. Bitte noch einmal tippen.'};
+    note(m[e&&e.code]||'Es hat nicht geklappt. Bitte noch einmal versuchen.',true);
+  }finally{go.disabled=false}
+};
+
+loadSample('jc');
+
+if(!window.claude?.use)$('#webnote').hidden=false;
+if(window.claude?.use){
+  claude.use('sample').then(async s=>{sample=s;if(!s)return;const lim=await s.limits().catch(()=>null);if(!lim?.images)$('#drop').querySelector('small').textContent='PDF, Word, Text … (Fotos gehen in dieser Ansicht nicht)'}).catch(()=>{});
+  claude.use('tts').then(t=>{tts=t;if(t&&cur)render(cur.r,cur.text,cur.lang)}).catch(()=>{});
+}
+}
+</script>
+
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
+</body></html>
