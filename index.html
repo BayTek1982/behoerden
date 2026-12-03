@@ -65,6 +65,9 @@ label.l{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
 .files b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .files small{color:var(--mu);font-size:12px}
 .files li.err small{color:var(--red)}
+.webhelp{margin-top:12px;font-size:14px;background:var(--bluebg);border:1px solid color-mix(in srgb,var(--blue) 35%,var(--ln));border-radius:12px;padding:12px 14px}
+.webhelp b{font-size:15px}.webhelp ol{margin:6px 0;padding-left:20px}.webhelp li{margin:3px 0}.webhelp p{margin:6px 0 0;color:var(--mu)}
+#handoff{margin-top:10px}#handoff a.go{display:block;text-align:center;text-decoration:none;margin-top:0}
 .fmt{margin:0;padding:0;list-style:none;display:grid;gap:4px;font-size:15px}
 .fmt b{font-family:"JetBrains Mono",monospace}
 textarea{width:100%;min-height:150px;resize:vertical;background:var(--sf2);color:var(--ink);border:1px solid var(--ln);border-radius:12px;padding:12px;font:15px/1.5 Inter,sans-serif}
@@ -156,7 +159,16 @@ details summary{cursor:pointer;font-weight:600}
       <label class="l">Erklärung auf</label>
       <div class="langs" id="langs"></div>
       <button class="go" id="go">Brief erklären</button>
-      <p class="note" id="webnote" hidden>Hinweis: Auf dieser Webseite ist die Live-Erklärung durch Claude noch nicht eingebaut. Dateien werden schon gelesen, und die Beispiel-Briefe zeigen, wie das Ergebnis aussieht.</p>
+      <div class="webhelp" id="webhelp" hidden>
+        <b>So bekommst du die Erklärung</b>
+        <ol>
+          <li>Brief hinzufügen: Foto, Scan, PDF, Word oder Text. Die App liest den Text heraus, bei Fotos und Scans mit Texterkennung.</li>
+          <li>Sprache wählen und „Brief erklären“ tippen.</li>
+          <li>Claude öffnet sich mit deinem Brief und erklärt ihn: Worum geht es, Fristen, Beträge, was du tun musst und ein Antwortbrief.</li>
+        </ol>
+        <p>Du brauchst dafür ein kostenloses Claude-Konto. Namen und Nummern kannst du vorher im Textfeld löschen.</p>
+      </div>
+      <div id="handoff" hidden></div>
       <div class="status" id="status" hidden></div>
       <label class="l">Beispiel-Briefe zum Ausprobieren</label>
       <div class="samples" id="samples"></div>
@@ -524,7 +536,7 @@ $('#go').onclick=async()=>{
   const imgs=items.flatMap(i=>i.blobs||[]),mx=await maxImg();
   if(!text&&!imgs.length){note('Bitte zuerst einen Brief hinzufügen oder Text einfügen.',true);return}
   if(items.some(i=>i.info==='wird gelesen …')){note('Moment, die Datei wird noch gelesen.');return}
-  if(!sample){note('Die Live-Erklärung ist hier noch nicht verfügbar. Der Text ist aber gelesen. Probiere einen Beispiel-Brief, um das Ergebnis zu sehen.',true);return}
+  if(!sample){await handoff();return}
   const L=LANGS.find(x=>x[0]===lang),go=$('#go');
   go.disabled=true;note('Claude liest den Brief … das dauert meist 20–60 Sekunden.');
   try{
@@ -541,9 +553,61 @@ $('#go').onclick=async()=>{
   }finally{go.disabled=false}
 };
 
+/* website: OCR + hand over to claude.ai */
+const OCRJS='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+async function ocr(it,pos,total){
+  await load(OCRJS).catch(()=>{throw 'Texterkennung konnte nicht geladen werden. Bitte Internet prüfen.'});
+  const w=await Tesseract.createWorker('deu',1,{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1',logger:m=>{if(m.status==='recognizing text')note('Texterkennung: Seite '+pos+' von '+total+' … '+Math.round(m.progress*100)+' %');else if(/load/.test(m.status))note('Texterkennung wird geladen … (einmalig, ca. 10 MB)')}});
+  let out='';try{for(const b of it.blobs){const r=await w.recognize(b);out+=r.data.text.trim()+'\n\n';pos++}}finally{await w.terminate()}
+  return out.trim();
+}
+const CPROMPT=(L,text)=>`Bitte erkläre mir diesen Brief auf ${L[2]}. Schreib so einfach wie möglich: kurze Sätze, Du-Form, freundlich und beruhigend. Heute ist der ${de(iso(today))}.
+
+Gliedere die Antwort so:
+1. Worum geht es? (1–2 Sätze, von wem ist der Brief)
+2. Wie eilig ist es?
+3. Fristen: jedes Datum fett, mit Wochentag und wie viele Tage noch bleiben
+4. Beträge: wie viel Geld und wofür
+5. Was muss ich tun? (nummerierte Schritte)
+6. Schwierige Wörter einfach erklärt
+7. Ein Antwortbrief AUF DEUTSCH, formell, mit Platzhaltern in [eckigen Klammern] und dem Aktenzeichen aus dem Brief
+8. Ein Tipp zu meinen Rechten oder wo ich Hilfe bekomme
+
+Erfinde nichts, was nicht im Brief steht. Wenn der Text durch die Texterkennung Fehler hat, sag mir, welche Stellen unsicher sind.
+
+Brief:
+---
+${text}
+---`;
+const curl=f=>encodeURIComponent(f).length<7000?'https://claude.ai/new?q='+encodeURIComponent(f):'https://claude.ai/new';
+async function handoff(){
+  const go=$('#go'),box=$('#handoff');box.hidden=true;
+  const need=items.filter(i=>i.blobs&&!i.ocr&&!i.err);
+  if(need.length){
+    go.disabled=true;const total=need.reduce((n,i)=>n+i.blobs.length,0);let pos=1;
+    try{for(const it of need){const t=await ocr(it,pos,total);pos+=it.blobs.length;it.ocr=true;if(t){it.text=t;const ta=$('#txt');ta.value=(ta.value.trim()?ta.value.trim()+'\n\n――――――\n\n':'')+t;it.info+=' · Text erkannt'}else it.info+=' · kein Text erkannt'}drawFiles()}
+    catch(e){note(typeof e==='string'?e:'Die Texterkennung hat nicht geklappt. Bitte den Text abtippen oder ein schärferes Foto nehmen.',true);go.disabled=false;return}
+    go.disabled=false;
+  }
+  const text=$('#txt').value.trim();
+  if(!text){note('Auf dem Bild wurde kein Text gefunden. Bitte ein schärferes Foto machen oder den Text eintippen.',true);return}
+  const L=LANGS.find(x=>x[0]===lang),full=CPROMPT(L,text),url=curl(full),short=url.includes('?q=');
+  note(need.length?'Text erkannt. Prüfe ihn kurz im Textfeld oben und tippe dann auf den Knopf.':'Fertig vorbereitet.');
+  box.innerHTML=`<a class="go" id="openc" href="${esc(url)}" target="_blank" rel="noopener">In Claude erklären lassen →</a>
+    <p class="note">${short?'Claude öffnet sich mit deinem Brief. Dort nur noch auf Senden tippen.':'Der Brief ist lang. Er wird beim Antippen kopiert. In Claude dann ins Eingabefeld lange tippen → <b>Einfügen</b> → Senden.'}</p>
+    <div class="btns"><button class="btn" id="copyp">Nur kopieren</button><span class="note" id="copyok"></span></div>`;
+  box.hidden=false;
+  const copy=async()=>{try{await navigator.clipboard.writeText(CPROMPT(L,$('#txt').value.trim()));$('#copyok').textContent='Kopiert.'}catch{$('#copyok').textContent='Kopieren ging nicht. Bitte Text im Feld markieren und kopieren.'}};
+  $('#openc').onclick=e=>{const f=CPROMPT(L,$('#txt').value.trim()),u=curl(f);e.currentTarget.href=u;if(!u.includes('?q='))copy()};
+  $('#copyp').onclick=copy;
+  box.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+$('#txt').addEventListener('input',()=>{$('#handoff').hidden=true});
+
 loadSample('jc');
 
-if(!window.claude?.use)$('#webnote').hidden=false;
+if(!window.claude?.use)$('#webhelp').hidden=false;
+
 if(window.claude?.use){
   claude.use('sample').then(async s=>{sample=s;if(!s)return;const lim=await s.limits().catch(()=>null);if(!lim?.images)$('#drop').querySelector('small').textContent='PDF, Word, Text … (Fotos gehen in dieser Ansicht nicht)'}).catch(()=>{});
   claude.use('tts').then(t=>{tts=t;if(t&&cur)render(cur.r,cur.text,cur.lang)}).catch(()=>{});
