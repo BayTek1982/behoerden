@@ -68,6 +68,11 @@ label.l{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
 .webhelp{margin-top:12px;font-size:14px;background:var(--bluebg);border:1px solid color-mix(in srgb,var(--blue) 35%,var(--ln));border-radius:12px;padding:12px 14px}
 .webhelp b{font-size:15px}.webhelp ol{margin:6px 0;padding-left:20px}.webhelp li{margin:3px 0}.webhelp p{margin:6px 0 0;color:var(--mu)}
 #handoff{margin-top:10px}#handoff a.go{display:block;text-align:center;text-decoration:none;margin-top:0}
+.opt{display:flex;gap:10px;align-items:center;font-size:15px;cursor:pointer;min-height:44px}
+.opt input{width:22px;height:22px;accent-color:var(--blue);flex:none}
+.btn.danger{color:var(--red);border-color:color-mix(in srgb,var(--red) 45%,var(--ln))}
+.ask{margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--redbg);font-size:14px}.ask p{margin:0 0 6px}
+.empty{text-align:center;color:var(--mu);padding:28px 18px}.empty b{display:block;color:var(--ink);font:700 20px "JetBrains Mono",monospace;margin-bottom:6px}
 .fmt{margin:0;padding:0;list-style:none;display:grid;gap:4px;font-size:15px}
 .fmt b{font-family:"JetBrains Mono",monospace}
 textarea{width:100%;min-height:150px;resize:vertical;background:var(--sf2);color:var(--ink);border:1px solid var(--ln);border-radius:12px;padding:12px;font:15px/1.5 Inter,sans-serif}
@@ -182,6 +187,16 @@ details summary{cursor:pointer;font-weight:600}
   <h1>Meine Fristen</h1>
   <p class="lead">Alle gespeicherten Fristen, die nächste zuerst. Gespeichert nur in diesem Browser.</p>
   <div class="list" id="dlist"></div>
+  <div class="tile" style="margin-top:22px">
+    <h2>Einstellungen</h2>
+    <label class="opt"><input type="checkbox" id="optEmpty"> <span>App leer starten (ohne Beispiel-Brief)</span></label>
+    <div class="btns" style="margin-top:14px"><button class="btn danger" id="wipe">Alle meine Daten löschen</button></div>
+    <div id="wipeAsk" class="ask" hidden>
+      <p><b>Wirklich alles löschen?</b> Deine gespeicherten Fristen, die gewählte Sprache und die Farbwahl werden auf diesem Gerät gelöscht. Das kann man nicht rückgängig machen.</p>
+      <div class="btns"><button class="btn danger" id="wipeYes">Ja, alles löschen</button><button class="btn" id="wipeNo">Abbrechen</button></div>
+    </div>
+    <p class="note" id="wipeOk" hidden></p>
+  </div>
 </section>
 
 <section id="v-how" hidden>
@@ -504,11 +519,12 @@ function render(r,orig,forceLang){
 /* deadlines list */
 function renderDates(){
   let list=store.get('bu-dates',null),ex=false;
+  if((!list||!list.length)&&store.get('bu-noex',false)){$('#dlist').innerHTML='<div class="tile empty"><b>Noch keine Fristen</b>Bei einem Brief auf „Frist speichern“ tippen, dann erscheint sie hier.</div>';return}
   if(!list||!list.length){ex=true;list=[{datum:plus(11),was:'Unterlagen beim Jobcenter abgeben',von:'Jobcenter Musterstadt'},{datum:plus(30),was:'Nebenkosten-Nachzahlung 412,86 € überweisen',von:'Hausverwaltung Berger'}]}
   list.sort((a,b)=>a.datum<b.datum?-1:1);
-  $('#dlist').innerHTML=(ex?'<p class="note">Beispiel-Einträge. Sie verschwinden, sobald du eine eigene Frist speicherst.</p>':'')+list.map((f,i)=>{const n=left(f.datum),c=n<0?'var(--mu)':n<=7?'var(--red)':n<=21?'var(--gold)':'var(--green)';
+  $('#dlist').innerHTML=(ex?'<div class="head"><p class="note" style="margin:0">Beispiel-Einträge. Sie verschwinden, sobald du eine eigene Frist speicherst.</p><button class="btn" id="noex">Beispiele entfernen</button></div>':'')+list.map((f,i)=>{const n=left(f.datum),c=n<0?'var(--mu)':n<=7?'var(--red)':n<=21?'var(--gold)':'var(--green)';
     return `<div class="row"><div class="days" style="color:${c}">${n<0?'–':n}<small>${n<0?'vorbei':n===1?'Tag':'Tage'}</small></div><div><b>${esc(f.was)}</b><p>${de(f.datum)} · ${esc(f.von||'')}</p></div>${ex?'<span></span>':`<button class="x" data-i="${i}" aria-label="Frist löschen">×</button>`}</div>`}).join('');
-  $('#dlist').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;list.splice(+b.dataset.i,1);store.set('bu-dates',list);renderDates()};
+  $('#dlist').onclick=e=>{if(e.target.id==='noex'){store.set('bu-noex',true);renderDates();return}const b=e.target.closest('[data-i]');if(!b)return;list.splice(+b.dataset.i,1);store.set('bu-dates',list);renderDates()};
 }
 
 /* Claude */
@@ -604,7 +620,14 @@ async function handoff(){
 }
 $('#txt').addEventListener('input',()=>{$('#handoff').hidden=true});
 
-loadSample('jc');
+function emptyResult(){$('#result').innerHTML='<div class="tile empty"><b>Hier erscheint die Erklärung</b>Füge links einen Brief hinzu oder probiere einen Beispiel-Brief.</div>';cur=null}
+if(store.get('bu-empty',false))emptyResult();else loadSample('jc');
+$('#optEmpty').checked=store.get('bu-empty',false);
+$('#optEmpty').onchange=e=>store.set('bu-empty',e.target.checked);
+$('#wipe').onclick=()=>{$('#wipeAsk').hidden=false;$('#wipe').hidden=true};
+$('#wipeNo').onclick=()=>{$('#wipeAsk').hidden=true;$('#wipe').hidden=false};
+$('#wipeYes').onclick=()=>{try{['bu-dates','bu-lang','bu-theme','bu-noex','bu-empty','kompassFarben'].forEach(k=>localStorage.removeItem(k))}catch{}
+  $('#wipeAsk').hidden=true;$('#wipe').hidden=false;$('#wipeOk').hidden=false;$('#wipeOk').textContent='Alles gelöscht. Die App startet neu …';setTimeout(()=>location.reload(),1200)};
 
 if(!window.claude?.use)$('#webhelp').hidden=false;
 
