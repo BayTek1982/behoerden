@@ -192,7 +192,7 @@ details summary{cursor:pointer;font-weight:600}
     <label class="opt"><input type="checkbox" id="optEmpty"> <span>App leer starten (ohne Beispiel-Brief)</span></label>
     <div class="btns" style="margin-top:14px"><button class="btn danger" id="wipe">Alle meine Daten löschen</button></div>
     <div id="wipeAsk" class="ask" hidden>
-      <p><b>Wirklich alles löschen?</b> Deine gespeicherten Fristen, die gewählte Sprache und die Farbwahl werden auf diesem Gerät gelöscht. Das kann man nicht rückgängig machen.</p>
+      <p><b>Wirklich alles löschen?</b> Deine gespeicherten Fristen, die gewählte Sprache und die Farbwahl werden auf diesem Gerät gelöscht. Danach ist die App leer, ohne Beispiele. Das kann man nicht rückgängig machen.</p>
       <div class="btns"><button class="btn danger" id="wipeYes">Ja, alles löschen</button><button class="btn" id="wipeNo">Abbrechen</button></div>
     </div>
     <p class="note" id="wipeOk" hidden></p>
@@ -626,8 +626,9 @@ $('#optEmpty').checked=store.get('bu-empty',false);
 $('#optEmpty').onchange=e=>store.set('bu-empty',e.target.checked);
 $('#wipe').onclick=()=>{$('#wipeAsk').hidden=false;$('#wipe').hidden=true};
 $('#wipeNo').onclick=()=>{$('#wipeAsk').hidden=true;$('#wipe').hidden=false};
-$('#wipeYes').onclick=()=>{try{['bu-dates','bu-lang','bu-theme','bu-noex','bu-empty','kompassFarben'].forEach(k=>localStorage.removeItem(k))}catch{}
-  $('#wipeAsk').hidden=true;$('#wipe').hidden=false;$('#wipeOk').hidden=false;$('#wipeOk').textContent='Alles gelöscht. Die App startet neu …';setTimeout(()=>location.reload(),1200)};
+$('#wipeYes').onclick=()=>{try{['bu-dates','bu-lang','bu-theme','kompassFarben'].forEach(k=>localStorage.removeItem(k));localStorage.setItem('bu-noex','true');localStorage.setItem('bu-empty','true')}catch{}
+  $('#txt').value='';items=[];drawFiles();emptyResult();$('#optEmpty').checked=true;renderDates();
+  $('#wipeAsk').hidden=true;$('#wipe').hidden=false;$('#wipeOk').hidden=false;$('#wipeOk').textContent='Alles gelöscht. Die App ist jetzt leer.';setTimeout(()=>location.reload(),1500)};
 
 if(!window.claude?.use)$('#webhelp').hidden=false;
 
